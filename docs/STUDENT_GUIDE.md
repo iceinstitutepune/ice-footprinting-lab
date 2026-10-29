@@ -32,9 +32,9 @@ Select Target:
 ──────────────────────────────────────────────────────────────────────
   1 . fortunityacademy.com
   2 . growbrite.in
-  3 . jamaliunited.com
-  4 . asquareclasses.com
-  5 . iceinstitute.in
+  3 . asquareclasses.com
+  4 . iceinstitute.in
+  5 . Add any target domain (Custom)
   0 . Exit
 ──────────────────────────────────────────────────────────────────────
 ```
@@ -59,7 +59,7 @@ Once a target is selected, the **Activity Menu** unlocks:
 | **5** | **TLS Certificate Analysis** | `openssl s_client`, SSL socket | `tls_certificate_raw.txt` |
 | **6** | **Certificate Transparency** | `crt.sh` public REST API | `crt_sh_raw.json` |
 | **7** | **Technology Identification** | Header/Cookie/HTML signatures | `technology_fingerprints_raw.txt` |
-| **8** | **Passive Subdomain Discovery** | Multi-source OSINT & scope match | `passive_subdomains_raw.txt` |
+| **8** | **Passive Subdomain Discovery** | Multi-source OSINT (Unrestricted) | `passive_subdomains_raw.txt` |
 | **9** | **Run Baseline Reconnaissance** | Runs all 8 modules + full report | `footprinting-report-*.md` |
 | **10** | **View Saved Evidence & Reports** | File browser & run manifest | Inspection table |
 | **11** | **Change Target** | Clears active target & switches | Return to target menu |

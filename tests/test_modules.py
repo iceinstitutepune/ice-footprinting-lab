@@ -181,11 +181,9 @@ class TestReconModules(unittest.TestCase):
             self.assertIn("Google Analytics / Tag Manager", techs)
             self.assertIn("Bootstrap", techs)
 
-    def test_subdomains_scope_labeling(self):
-        """Test that subdomains module properly labels approved vs excluded vs unconfirmed."""
+    def test_subdomains_unrestricted_discovery(self):
+        """Test that subdomains module discovers all subdomains passively without authorization restrictions."""
         mod = SubdomainsModule()
-        # Scope has approved_hostnames: [fortunityacademy.com, www.fortunityacademy.com]
-        # excluded_hosts: [admin.fortunityacademy.com, portal.fortunityacademy.com, ...]
         fake_crt_json = json.dumps([
             {
                 "issuer_name": "C=US, O=Let's Encrypt",
@@ -196,9 +194,10 @@ class TestReconModules(unittest.TestCase):
         with patch.object(mod, "safe_http_get", return_value=(200, {}, fake_crt_json, "url")):
             res = mod.execute(self.domain, self.scope, self.session)
             self.assertEqual(res.status, "success")
-            self.assertIn(f"www.{self.domain}", res.key_data["approved_subdomains"])
-            self.assertIn(f"admin.{self.domain}", res.key_data["excluded_subdomains"])
-            self.assertIn(f"newunconfirmed.{self.domain}", res.key_data["unconfirmed_subdomains"])
+            self.assertEqual(res.key_data["total_discovered"], 3)
+            self.assertIn(f"www.{self.domain}", res.key_data["all_subdomains"])
+            self.assertIn(f"admin.{self.domain}", res.key_data["all_subdomains"])
+            self.assertIn(f"newunconfirmed.{self.domain}", res.key_data["all_subdomains"])
 
 
 if __name__ == "__main__":

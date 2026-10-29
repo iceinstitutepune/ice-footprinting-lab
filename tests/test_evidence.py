@@ -38,8 +38,8 @@ class TestEvidenceManagement(unittest.TestCase):
 
     def test_save_artifact_and_traversal_defense(self):
         """Ensure artifacts are written safely without directory traversal."""
-        domain = "jamaliunited.com"
-        session = self.evidence_mgr.create_run_session(domain, "ICE-SCOPE-2026-JU03")
+        domain = "growbrite.in"
+        session = self.evidence_mgr.create_run_session(domain, "ICE-SCOPE-2026-GB02")
 
         # Attempt to save artifact with traversal path
         malicious_filename = "../../../traversal_artifact.txt"
@@ -47,7 +47,7 @@ class TestEvidenceManagement(unittest.TestCase):
             filename=malicious_filename,
             content="Sample evidence payload",
             activity="DNS Recon",
-            command="dig jamaliunited.com"
+            command="dig growbrite.in"
         )
 
         # File must be contained inside session run directory

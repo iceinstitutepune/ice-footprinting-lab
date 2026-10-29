@@ -67,22 +67,24 @@ curl -s "https://crt.sh/?q=%.<target-domain>&output=json" | jq '.[0:5]'
   - WHOIS Privacy: Typically masked under `.in` privacy guidelines or registrar contact privacy.
   - Excluded Hosts: `api.growbrite.in`, `staging.growbrite.in`, `internal.growbrite.in`, `cpanel.growbrite.in`, `webmail.growbrite.in`.
 
-### C. `jamaliunited.com`
-- **Scope Reference:** `ICE-SCOPE-2026-JU03`
-- **Typical Infrastructure Profile:**
-  - DNS / Hosting: Commercial business hosting / cPanel.
-  - Excluded Hosts: `vpn.jamaliunited.com`, `remote.jamaliunited.com`, `mail.jamaliunited.com`, `cpanel.jamaliunited.com`.
-
-### D. `asquareclasses.com`
+### C. `asquareclasses.com`
 - **Scope Reference:** `ICE-SCOPE-2026-AC04`
 - **Typical Infrastructure Profile:**
   - Focus: Educational training academy platform.
   - Excluded Hosts: `admin.asquareclasses.com`, `students.asquareclasses.com`, `mail.asquareclasses.com`, `cpanel.asquareclasses.com`.
 
-### E. `iceinstitute.in`
+### D. `iceinstitute.in`
 - **Scope Reference:** `ICE-SCOPE-2026-II05`
 - **Typical Infrastructure Profile:**
   - Institute Primary Portal.
+  - Excluded Hosts: `lms.iceinstitute.in`, `internal.iceinstitute.in`, `portal.iceinstitute.in`, `mail.iceinstitute.in`, `cpanel.iceinstitute.in`.
+
+### E. Custom Added Targets (Dynamic Domains)
+- **Scope Reference:** `ICE-SCOPE-CUSTOM-<PREFIX>`
+- **Typical Infrastructure Profile:**
+  - Configured automatically upon student or instructor entry via Menu Option "Add any target domain (Custom)".
+  - Runs in safe passive non-destructive mode across all 8 modules.
+  - Subdomain discovery runs unrestricted without requiring pre-authorized subdomains.
   - Excluded Hosts: `lms.iceinstitute.in`, `internal.iceinstitute.in`, `portal.iceinstitute.in`, `mail.iceinstitute.in`, `cpanel.iceinstitute.in`.
 
 ---

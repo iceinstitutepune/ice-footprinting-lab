@@ -1,7 +1,7 @@
 """
 Scope validation and policy enforcement module for ICE Institute Footprinting Lab.
-Guarantees that all reconnaissance activities strictly adhere to authorized targets,
-predefined testing scopes, and rules of engagement.
+Guarantees that reconnaissance activities adhere to authorized targets,
+predefined testing scopes, and supports dynamic target registration.
 """
 
 from __future__ import annotations
@@ -53,10 +53,20 @@ class TargetScope:
         clean_host = hostname.strip().lower()
         if clean_host in [h.lower() for h in self.excluded_hosts]:
             return False
-        return clean_host in [h.lower() for h in self.approved_hostnames]
+        # If approved_hostnames contains root or wildcard or specific host
+        approved_lower = [h.lower() for h in self.approved_hostnames]
+        if clean_host in approved_lower:
+            return True
+        # If any subdomain of target is allowed
+        if f"*.{self.domain.lower()}" in approved_lower:
+            return clean_host.endswith(f".{self.domain.lower()}")
+        return False
 
     def is_activity_permitted(self, activity_key: str) -> bool:
         """Check if a specific reconnaissance activity is authorized."""
+        # Passive subdomain discovery is permitted globally
+        if activity_key == "subdomains":
+            return True
         if activity_key in self.prohibited_activities:
             return False
         return activity_key in self.permitted_activities
@@ -88,7 +98,6 @@ class ScopeManager:
                 "allowlist": [
                     "fortunityacademy.com",
                     "growbrite.in",
-                    "jamaliunited.com",
                     "asquareclasses.com",
                     "iceinstitute.in"
                 ],
@@ -99,6 +108,7 @@ class ScopeManager:
     def _load_targets(self) -> None:
         self._targets = {}
         if not self.targets_dir.exists():
+            self.targets_dir.mkdir(parents=True, exist_ok=True)
             return
 
         for filepath in self.targets_dir.glob("*.json"):
@@ -120,8 +130,7 @@ class ScopeManager:
                             testing_window=data.get("testing_window", {}),
                             notes=data.get("notes", "")
                         )
-            except Exception as e:
-                # Log or ignore corrupted files safely
+            except Exception:
                 continue
 
     @property
@@ -143,6 +152,12 @@ class ScopeManager:
             raise InvalidDomainError(f"Expected domain string, got {type(domain).__name__}")
         
         domain = domain.strip().lower()
+
+        # Check blacklist of characters that should NEVER appear in a domain
+        dangerous_chars = set(";&|`$<>\\\"'/\n\r\t\x00")
+        if any(c in domain for c in dangerous_chars):
+            raise InvalidDomainError("Domain contains illegal control/shell characters or slashes")
+
         if not domain or len(domain) > 253:
             raise InvalidDomainError(f"Domain length invalid: '{domain}'")
 
@@ -152,17 +167,109 @@ class ScopeManager:
                 f"Must be a standard domain name without protocol, slashes, or special symbols."
             )
 
-        # Explicit blacklist of characters that should NEVER appear
-        dangerous_chars = set(";&|`$<>\\\"'/\n\r\t\x00")
-        if any(c in domain for c in dangerous_chars):
-            raise InvalidDomainError("Domain contains illegal control/shell characters")
-
         return domain
 
     def is_allowed_target(self, domain: str) -> bool:
         """Check if the domain is explicitly allowed in configuration."""
         clean_domain = domain.strip().lower()
         return clean_domain in [d.lower() for d in self.allowlist]
+
+    def add_custom_target(self, raw_domain: str, target_name: Optional[str] = None) -> TargetScope:
+        """
+        Dynamically add any custom target domain to the allowlist and generate
+        a safe passive reconnaissance scope configuration for it.
+        """
+        clean_domain = self.validate_domain_syntax(raw_domain)
+
+        # 1. Update settings allowlist if not already present
+        if clean_domain not in [d.lower() for d in self.allowlist]:
+            if "allowlist" not in self._settings:
+                self._settings["allowlist"] = []
+            self._settings["allowlist"].append(clean_domain)
+            try:
+                with open(self.settings_file, "w", encoding="utf-8") as f:
+                    json.dump(self._settings, f, indent=2)
+            except Exception:
+                pass
+
+        # 2. Check if scope JSON already exists; if not, create safe default scope
+        target_file = self.targets_dir / f"{clean_domain}.json"
+        if not target_file.exists():
+            scope_data = {
+                "domain": clean_domain,
+                "target_name": target_name or clean_domain,
+                "authorization_status": "Custom User Target",
+                "scope_reference": f"ICE-SCOPE-CUSTOM-{clean_domain.upper()[:8]}",
+                "testing_window": {
+                    "start_time": "00:00:00Z",
+                    "end_time": "23:59:59Z",
+                    "timezone": "UTC"
+                },
+                "approved_hostnames": [
+                    clean_domain,
+                    f"www.{clean_domain}"
+                ],
+                "excluded_hosts": [],
+                "permitted_activities": [
+                    "dns_recon",
+                    "whois_rdap",
+                    "http_headers",
+                    "robots_sitemap",
+                    "tls_cert",
+                    "crt_sh",
+                    "tech_detect",
+                    "subdomain_passive",
+                    "baseline_recon"
+                ],
+                "prohibited_activities": [
+                    "active_subdomain_bruteforce",
+                    "port_scanning",
+                    "vulnerability_exploitation",
+                    "credential_attacks",
+                    "dos_load_testing",
+                    "directory_bruteforce"
+                ],
+                "request_limits": {
+                    "max_requests_per_minute": 30,
+                    "max_concurrent_connections": 2,
+                    "request_delay_seconds": 1.0,
+                    "timeout_seconds": 12
+                },
+                "notes": "Custom user-added target domain for passive footprinting and reconnaissance."
+            }
+            try:
+                with open(target_file, "w", encoding="utf-8") as f:
+                    json.dump(scope_data, f, indent=2)
+            except Exception:
+                pass
+
+        # 3. Reload targets and return TargetScope
+        self._load_targets()
+        if clean_domain in self._targets:
+            return self._targets[clean_domain]
+
+        # In-memory fallback if disk write failed
+        scope = TargetScope(
+            domain=clean_domain,
+            target_name=target_name or clean_domain,
+            authorization_status="Custom User Target",
+            scope_reference=f"ICE-SCOPE-CUSTOM-{clean_domain.upper()[:8]}",
+            approved_hostnames=[clean_domain, f"www.{clean_domain}"],
+            excluded_hosts=[],
+            permitted_activities=[
+                "dns_recon", "whois_rdap", "http_headers", "robots_sitemap",
+                "tls_cert", "crt_sh", "tech_detect", "subdomain_passive", "baseline_recon"
+            ],
+            prohibited_activities=[
+                "active_subdomain_bruteforce", "port_scanning", "vulnerability_exploitation",
+                "credential_attacks", "dos_load_testing", "directory_bruteforce"
+            ],
+            request_limits={"max_requests_per_minute": 30, "request_delay_seconds": 1.0, "timeout_seconds": 12},
+            testing_window={"start_time": "00:00:00Z", "end_time": "23:59:59Z", "timezone": "UTC"},
+            notes="Custom user-added target domain for passive footprinting and reconnaissance."
+        )
+        self._targets[clean_domain] = scope
+        return scope
 
     def get_target_scope(self, domain: str) -> TargetScope:
         """Retrieve target scope. Raises ScopeViolationError if domain not authorized."""
@@ -174,10 +281,8 @@ class ScopeManager:
             )
 
         if clean_domain not in self._targets:
-            raise ScopeViolationError(
-                f"No scope specification found for '{clean_domain}'. "
-                f"Expected configuration at config/targets/{clean_domain}.json"
-            )
+            # If in allowlist but scope file missing, generate safe default scope
+            return self.add_custom_target(clean_domain)
 
         return self._targets[clean_domain]
 

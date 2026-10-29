@@ -1,7 +1,7 @@
 """
 Command-line interface and interactive menu loop for ICE Institute Footprinting Lab.
 Enforces target selection rules, displays Kali Linux styled menus, handles navigation,
-and dispatches individual reconnaissance modules.
+supports dynamic addition of custom target domains, and dispatches reconnaissance modules.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ice_recon.evidence import EvidenceManager, RunSession
 from ice_recon.modules.base import BaseReconModule, ReconResult
@@ -106,31 +106,63 @@ class LabApplication:
 
     def select_target_menu(self) -> Optional[str]:
         """
-        Display interactive target selection menu containing approved allowlist domains.
+        Display interactive target selection menu containing approved allowlist domains
+        and an option to add any custom target domain.
         Returns the selected domain string or None if user chooses to exit.
         """
-        targets = self.scope_manager.allowlist
-        menu_options: List[Tuple[str, str]] = []
-
-        for idx, domain in enumerate(targets, 1):
-            menu_options.append((str(idx), domain))
-        menu_options.append(("0", "Exit"))
-
         while True:
-            print_menu("ICE INSTITUTE — FOOTPRINTING LAB\n\nSelect Target:", menu_options)
-            print_info("Critical Rule: Select exactly one target for authorized analysis.")
+            targets = self.scope_manager.allowlist
+            menu_options: List[Tuple[str, str]] = []
+
+            for idx, domain in enumerate(targets, 1):
+                menu_options.append((str(idx), domain))
             
-            valid_keys = [str(i) for i in range(len(targets) + 1)]
+            add_custom_key = str(len(targets) + 1)
+            menu_options.append((add_custom_key, "Add any target domain (Custom)"))
+            menu_options.append(("0", "Exit"))
+
+            print_menu("ICE INSTITUTE — FOOTPRINTING LAB\n\nSelect Target:", menu_options)
+            print_info("Critical Rule: Select a target domain for authorized reconnaissance.")
+
+            valid_keys = [str(i) for i in range(len(targets) + 2)]
             choice = prompt_choice("Select Target", valid_keys)
 
             if choice == "0":
                 return None
+
+            if choice == add_custom_key:
+                new_domain = self.prompt_add_custom_domain()
+                if new_domain:
+                    return new_domain
+                continue
 
             selected_idx = int(choice) - 1
             if 0 <= selected_idx < len(targets):
                 selected_domain = targets[selected_idx]
                 print_success(f"Selected target: {selected_domain}")
                 return selected_domain
+
+    def prompt_add_custom_domain(self) -> Optional[str]:
+        """Prompt user for custom target domain with strict syntax validation."""
+        print_section("ADD TARGET DOMAIN")
+        print_info("Enter any target domain to add to the laboratory (e.g., example.com)")
+        try:
+            raw = input(f"{BOLD}{BRIGHT_WHITE}Enter Target Domain > {RESET}").strip()
+            if not raw:
+                print_warning("No domain entered. Returning to menu...")
+                return None
+            clean_domain = self.scope_manager.validate_domain_syntax(raw)
+            scope = self.scope_manager.add_custom_target(clean_domain)
+            print_success(f"Target '{clean_domain}' added successfully with safe scope '{scope.scope_reference}'!")
+            return clean_domain
+        except InvalidDomainError as e:
+            print_error(f"Invalid domain syntax: {e}")
+            pause()
+            return None
+        except Exception as e:
+            print_error(f"Error adding target: {e}")
+            pause()
+            return None
 
     def target_activity_loop(self) -> bool:
         """
@@ -148,7 +180,7 @@ class LabApplication:
             ("5", "TLS certificate analysis"),
             ("6", "Public certificate-transparency information"),
             ("7", "Website technology identification"),
-            ("8", "Passive subdomain discovery"),
+            ("8", "Passive subdomain discovery (Unrestricted OSINT)"),
             ("9", "Run baseline reconnaissance for the selected domain"),
             ("10", "View saved evidence and reports"),
             ("11", "Change target"),
@@ -189,8 +221,8 @@ class LabApplication:
         module = self.modules[choice_key]
         print_section(f"EXECUTING: {module.name}")
 
-        # Scope enforcement
-        if not self.active_scope.is_activity_permitted(module.key):
+        # Scope enforcement (Module 8 runs without authorization restrictions)
+        if choice_key != "8" and not self.active_scope.is_activity_permitted(module.key):
             print_error(f"Activity '{module.name}' is NOT permitted under scope '{self.active_scope.scope_reference}'!")
             pause()
             return
@@ -296,7 +328,7 @@ def main() -> None:
     parser.add_argument(
         "--target",
         type=str,
-        help="Pre-select an authorized target domain from the allowlist."
+        help="Pre-select or add a target domain for analysis."
     )
     parser.add_argument(
         "--config-dir",
@@ -312,8 +344,8 @@ def main() -> None:
         try:
             clean = app.scope_manager.validate_domain_syntax(args.target)
             if not app.scope_manager.is_allowed_target(clean):
-                print_error(f"Target '{clean}' is not in the authorized allowlist: {', '.join(app.scope_manager.allowlist)}")
-                sys.exit(1)
+                print_info(f"Adding '{clean}' as custom target domain...")
+                app.scope_manager.add_custom_target(clean)
             app.active_domain = clean
             app.active_scope = app.scope_manager.get_target_scope(clean)
             app.target_activity_loop()

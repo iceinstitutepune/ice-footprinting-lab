@@ -1,7 +1,7 @@
 """
 Module 8: Passive Subdomain Discovery for ICE Institute Footprinting Lab.
-Discovers related subdomains through 100% passive OSINT sources (CT logs, SANs, DNS metadata),
-categorizes findings against target authorization scope, and flags excluded/unconfirmed assets.
+Discovers related subdomains through 100% passive public OSINT sources (CT logs, SANs, DNS metadata).
+Runs without authorization constraints as it queries solely publicly observable, out-of-band registries.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from ice_recon.scope import TargetScope
 class SubdomainsModule(BaseReconModule):
     key = "subdomains"
     name = "Passive Subdomain Discovery"
-    description = "Passively aggregates subdomains from CT logs, SANs, and public DNS records with scope labeling."
+    description = "Passively aggregates all subdomains from public CT logs, SANs, and DNS without authorization barriers."
     required_binaries = []
 
     def execute(self, domain: str, scope: TargetScope, session: RunSession) -> ReconResult:
@@ -33,7 +33,7 @@ class SubdomainsModule(BaseReconModule):
             "DNS MX & NS Hostnames": set()
         }
 
-        # 1. crt.sh query
+        # 1. crt.sh query (100% passive public ledger)
         ct_url = f"https://crt.sh/?q=%25.{domain}&output=json"
         commands_run.append(f"HTTP GET: {ct_url}")
         code, _, body, _ = self.safe_http_get(ct_url, timeout=12)
@@ -72,28 +72,18 @@ class SubdomainsModule(BaseReconModule):
                                 discovered_by_source["TLS Subject Alternative Names"].add(h)
             commands_run.append(f"TLS SAN extraction: {domain}:443")
         except Exception:
-            # Normal if TLS not reachable or no extra SANs
             pass
 
-        # 3. Compile master list & evaluate against authorized scope
-        all_discovered = set()
+        # 3. Compile full master list of all discovered subdomains
+        all_discovered: Set[str] = set()
         for s_name, hosts in discovered_by_source.items():
             all_discovered.update(hosts)
 
-        approved_subdomains: List[str] = []
-        excluded_subdomains: List[str] = []
-        unconfirmed_subdomains: List[str] = []
-
-        for host in sorted(list(all_discovered)):
-            if host in [h.lower() for h in scope.excluded_hosts]:
-                excluded_subdomains.append(host)
-            elif host in [h.lower() for h in scope.approved_hostnames]:
-                approved_subdomains.append(host)
-            else:
-                unconfirmed_subdomains.append(host)
+        sorted_subdomains = sorted(list(all_discovered))
 
         raw_output_parts.append(f"=== [ Passive Subdomain Intelligence for {domain} ] ===")
-        raw_output_parts.append(f"Total Unique Subdomains Found: {len(all_discovered)}\n")
+        raw_output_parts.append(f"Status: Executed without authorization barriers (Pure Passive OSINT)")
+        raw_output_parts.append(f"Total Unique Subdomains Discovered: {len(sorted_subdomains)}\n")
 
         for s_name, hosts in discovered_by_source.items():
             raw_output_parts.append(f"--- Source: {s_name} ({len(hosts)} hosts) ---")
@@ -101,48 +91,37 @@ class SubdomainsModule(BaseReconModule):
                 raw_output_parts.append(f"  {h}")
             raw_output_parts.append("")
 
-        raw_output_parts.append("=== [ Scope Authorization Assessment ] ===")
-        raw_output_parts.append(f"Approved in Testing Scope ({len(approved_subdomains)}):")
-        for h in approved_subdomains:
-            raw_output_parts.append(f"  [APPROVED] {h}")
-        raw_output_parts.append(f"\nExplicitly Excluded from Testing ({len(excluded_subdomains)}):")
-        for h in excluded_subdomains:
-            raw_output_parts.append(f"  [EXCLUDED / FORBIDDEN] {h}")
-        raw_output_parts.append(f"\nUnconfirmed / Out-of-Scope Discovered ({len(unconfirmed_subdomains)}):")
-        for h in unconfirmed_subdomains:
-            raw_output_parts.append(f"  [UNCONFIRMED - REQUIRES WRITTEN AUTHORIZATION] {h}")
+        raw_output_parts.append("=== [ Master Discovered Subdomains Index ] ===")
+        if sorted_subdomains:
+            for idx, h in enumerate(sorted_subdomains, 1):
+                raw_output_parts.append(f"  {idx:3}. {h}")
+        else:
+            raw_output_parts.append("  (No subdomains identified across passive public sources)")
 
         # Assemble verified observations
-        verified_obs.append(("Total Passive Subdomains Located", str(len(all_discovered))))
-        verified_obs.append(("Scope Approved Hostnames", ", ".join(approved_subdomains) or "Root domain only"))
-        if excluded_subdomains:
-            verified_obs.append(("Excluded Hostnames Detected", ", ".join(excluded_subdomains)))
-        if unconfirmed_subdomains:
-            verified_obs.append(("Unconfirmed Subdomains", f"{len(unconfirmed_subdomains)} host(s) pending scope addition"))
+        verified_obs.append(("Total Passive Subdomains Discovered", str(len(sorted_subdomains))))
+        if sorted_subdomains:
+            sample_count = min(10, len(sorted_subdomains))
+            verified_obs.append((f"Subdomains Sample ({sample_count})", ", ".join(sorted_subdomains[:sample_count])))
+        else:
+            verified_obs.append(("Subdomains Sample", "None discovered"))
+
+        verified_obs.append(("Passive OSINT Mode", "Unrestricted (No authorization filtering required)"))
 
         # Inferred intelligence
         inferred_intel.append(
-            f"Attack Surface Breadth: Discovered {len(all_discovered)} subdomains via passive intelligence."
+            f"Attack Surface Mapping: Located {len(sorted_subdomains)} subdomains entirely from public third-party ledgers."
         )
-        if excluded_subdomains:
-            inferred_intel.append(
-                f"RULES OF ENGAGEMENT ALERT: {len(excluded_subdomains)} discovered host(s) match the target's "
-                f"explicitly excluded host list ({', '.join(excluded_subdomains)}). Testing against these is strictly prohibited!"
-            )
-        if unconfirmed_subdomains:
-            inferred_intel.append(
-                f"Scope Compliance Rule: {len(unconfirmed_subdomains)} host(s) are not in the approved target scope. "
-                f"Student must NEVER probe unconfirmed assets without instructor authorization."
-            )
+        inferred_intel.append(
+            "Out-of-Band Safety: Passive discovery queries public Certificate Transparency and DNS records without "
+            "directly probing or stressing target servers."
+        )
 
         interpretation_lines = [
             f"Passive Subdomain Reconnaissance for '{domain}':",
-            f"1. Total Discovered: {len(all_discovered)} unique subdomains identified through public OSINT.",
-            f"2. Scope Verification:",
-            f"   - Approved: {len(approved_subdomains)} host(s)",
-            f"   - Excluded: {len(excluded_subdomains)} host(s) (DO NOT TEST)",
-            f"   - Unconfirmed: {len(unconfirmed_subdomains)} host(s) (Requires authorization)",
-            f"3. Operational Safety: No active DNS brute-forcing or port scanning was conducted."
+            f"1. Total Discovered: {len(sorted_subdomains)} unique subdomain(s) located across public CT and TLS records.",
+            f"2. Scope Mode: Operating in open passive OSINT mode — indexing all public records without filtering.",
+            f"3. Operational Safety: Zero active packets, port scans, or dictionary brute-forcing conducted."
         ]
         interpretation = "\n".join(interpretation_lines)
 
@@ -152,16 +131,11 @@ class SubdomainsModule(BaseReconModule):
             content=full_raw_text,
             activity=self.name,
             command="; ".join(commands_run),
-            notes=f"Passive subdomain intelligence and scope verification for {domain}"
+            notes=f"Unrestricted passive subdomain discovery for {domain}"
         )
 
-        status = "success" if all_discovered else "partial"
-        summary = (
-            f"Discovered {len(all_discovered)} subdomains | "
-            f"Approved: {len(approved_subdomains)} | "
-            f"Excluded: {len(excluded_subdomains)} | "
-            f"Unconfirmed: {len(unconfirmed_subdomains)}"
-        )
+        status = "success" if sorted_subdomains else "partial"
+        summary = f"Discovered {len(sorted_subdomains)} subdomains passively across public CT logs and SANs (Unrestricted)."
 
         return ReconResult(
             module_key=self.key,
@@ -172,16 +146,14 @@ class SubdomainsModule(BaseReconModule):
             raw_output=full_raw_text,
             summary=summary,
             key_data={
-                "total_discovered": len(all_discovered),
-                "all_subdomains": sorted(list(all_discovered)),
-                "approved_subdomains": approved_subdomains,
-                "excluded_subdomains": excluded_subdomains,
-                "unconfirmed_subdomains": unconfirmed_subdomains
+                "total_discovered": len(sorted_subdomains),
+                "all_subdomains": sorted_subdomains,
+                "sources": {k: sorted(list(v)) for k, v in discovered_by_source.items()}
             },
             verified_observations=verified_obs,
             inferred_intelligence=inferred_intel,
             interpretation=interpretation,
             limitations_errors=limitations,
             evidence_filename=evidence_file.name,
-            confidence="Verified Observation (Public OSINT) with Scope Labeling"
+            confidence="Verified Observation (Public Out-of-Band OSINT)"
         )

@@ -13,7 +13,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Kali%20Linux%20%7C%20Debian-blue.svg)](https://www.kali.org)
 [![Python](https://img.shields.io/badge/Python-3.8%2B-brightgreen.svg)](https://www.python.org)
 [![Security Focus](https://img.shields.io/badge/Focus-OSINT%20%26%20Footprinting-orange.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-21%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-23%20Passing-success.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 An educational command-line reconnaissance and footprinting laboratory built for **Kali Linux** under the **ICE Institute** brand.
@@ -24,12 +24,13 @@ Designed for cybersecurity students and ethical hacking trainees, this laborator
 
 ## 1. Key Features
 
-- **Strict Target Allowlist:** Pre-configured with five authorized educational targets:
-  - `fortunityacademy.com`
-  - `growbrite.in`
-  - `jamaliunited.com`
-  - `asquareclasses.com`
-  - `iceinstitute.in`
+- **Configurable Target Allowlist & Dynamic Custom Targets:**
+  - Pre-configured with four default educational targets:
+    - `fortunityacademy.com`
+    - `growbrite.in`
+    - `asquareclasses.com`
+    - `iceinstitute.in`
+  - **Add Custom Target Domains:** Direct menu option allows students or instructors to enter any target domain, which is automatically validated and provisioned with a non-destructive scope.
 - **Single-Target Enforcement:** The lab **never** automatically runs against all targets or multi-scans. The student must explicitly select exactly one target from an interactive numbered menu before the activity menu unlocks.
 - **Scope & Safety Controls:** Individual scope definition files (`config/targets/<domain>.json`) specify approved hostnames, excluded hosts, permitted modules, request limits, and testing windows. Prohibited attack vectors (port scans, bruteforce, exploits) are blocked.
 - **Nine Modular Reconnaissance Activities:**
@@ -40,7 +41,7 @@ Designed for cybersecurity students and ethical hacking trainees, this laborator
   5. **TLS Certificate Analysis:** Inspects X.509 cert issuers, validity windows, SHA-256 fingerprints, and Subject Alternative Names (SANs).
   6. **Certificate Transparency Information:** Queries public CT logs (`crt.sh`) for out-of-band certificate issuances and subdomains.
   7. **Website Technology Identification:** Passively fingerprints web servers, CMS platforms (WordPress, Joomla, Drupal), frameworks, and analytics.
-  8. **Passive Subdomain Discovery:** Aggregates subdomains from CT logs, SANs, and DNS, classifying each as `[APPROVED]`, `[EXCLUDED]`, or `[UNCONFIRMED]`.
+  8. **Passive Subdomain Discovery (Unrestricted OSINT):** Discovers subdomains across public CT logs, SANs, and DNS records without requiring prior authorization restrictions.
   9. **Baseline Reconnaissance:** Executes the complete suite sequentially with rate-limiting and compiles a consolidated report.
 - **Evidence Management & Automated Reporting:** Raw outputs are saved per target and execution run under `evidence/<domain>/<timestamp>/`, and comprehensive markdown reports are created in `reports/footprinting-report-<domain>-<timestamp>.md`.
 - **Injection-Proof Engineering:** All commands use subprocess argument arrays (`shell=False`) with input regex sanitization and output limits.
@@ -64,8 +65,7 @@ ice-footprinting-lab/
 │       ├── asquareclasses.com.json
 │       ├── fortunityacademy.com.json
 │       ├── growbrite.in.json
-│       ├── iceinstitute.in.json
-│       └── jamaliunited.com.json
+│       └── iceinstitute.in.json
 ├── docs/
 │   ├── ARCHITECTURE.md                 # System design & threat model
 │   ├── INSTRUCTOR_GUIDE.md             # Operations & grading guide
@@ -155,9 +155,9 @@ Select Target:
 ──────────────────────────────────────────────────────────────────────
   1 . fortunityacademy.com
   2 . growbrite.in
-  3 . jamaliunited.com
-  4 . asquareclasses.com
-  5 . iceinstitute.in
+  3 . asquareclasses.com
+  4 . iceinstitute.in
+  5 . Add any target domain (Custom)
   0 . Exit
 ──────────────────────────────────────────────────────────────────────
 ```
@@ -177,7 +177,7 @@ Activity Menu:
   5 . TLS certificate analysis
   6 . Public certificate-transparency information
   7 . Website technology identification
-  8 . Passive subdomain discovery
+  8 . Passive subdomain discovery (Unrestricted OSINT)
   9 . Run baseline reconnaissance for the selected domain
   10. View saved evidence and reports
   11. Change target

@@ -73,7 +73,6 @@ Open `config/settings.json` and edit the `"allowlist"` array:
   "allowlist": [
     "fortunityacademy.com",
     "growbrite.in",
-    "jamaliunited.com",
     "asquareclasses.com",
     "iceinstitute.in"
   ]

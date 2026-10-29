@@ -22,7 +22,6 @@ class TestInputValidationAndInjectionDefense(unittest.TestCase):
         valid_domains = [
             "fortunityacademy.com",
             "growbrite.in",
-            "jamaliunited.com",
             "asquareclasses.com",
             "iceinstitute.in",
             "sub.domain.example.com",

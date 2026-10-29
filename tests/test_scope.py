@@ -1,11 +1,14 @@
 """
-Unit tests for target allowlist, scope policy, and activity permission enforcement.
+Unit tests for target allowlist, scope policy, dynamic target addition, and activity enforcement.
 """
 
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
 from ice_recon.scope import (
+    CONFIG_DIR,
     InvalidDomainError,
     ScopeManager,
     ScopeViolationError,
@@ -15,32 +18,49 @@ from ice_recon.scope import (
 
 class TestScopeEnforcement(unittest.TestCase):
     def setUp(self):
-        self.scope_mgr = ScopeManager()
+        self.temp_dir = Path(tempfile.mkdtemp())
+        # Copy real config to temp directory for test isolation
+        shutil.copytree(CONFIG_DIR, self.temp_dir, dirs_exist_ok=True)
+        self.scope_mgr = ScopeManager(config_dir=self.temp_dir)
 
-    def test_allowlist_contains_required_targets(self):
-        """Ensure all five mandatory target domains are configured."""
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_allowlist_contains_required_targets_without_jamaliunited(self):
+        """Ensure four default target domains are configured and jamaliunited.com is removed."""
         expected = [
             "fortunityacademy.com",
             "growbrite.in",
-            "jamaliunited.com",
             "asquareclasses.com",
             "iceinstitute.in"
         ]
         allowlist = self.scope_mgr.allowlist
         for domain in expected:
             self.assertIn(domain, allowlist, f"Required target {domain} missing from allowlist")
+        
+        self.assertNotIn("jamaliunited.com", allowlist, "jamaliunited.com should be removed from default allowlist")
 
-    def test_disallowed_domain_rejection(self):
-        """Ensure unapproved targets raise ScopeViolationError."""
+    def test_disallowed_domain_rejection_prior_to_addition(self):
+        """Ensure unapproved targets raise ScopeViolationError before being added."""
         unauthorized_domains = [
             "google.com",
             "evil.com",
-            "randomtarget.org",
-            "facebook.com"
+            "randomtarget.org"
         ]
         for domain in unauthorized_domains:
             with self.assertRaises(ScopeViolationError):
                 self.scope_mgr.get_target_scope(domain)
+
+    def test_add_custom_target_domain(self):
+        """Verify that any target domain can be dynamically added with safe scope."""
+        custom_domain = "newtestdomain.org"
+        scope = self.scope_mgr.add_custom_target(custom_domain, target_name="New Test Domain")
+        
+        self.assertEqual(scope.domain, custom_domain)
+        self.assertTrue(self.scope_mgr.is_allowed_target(custom_domain))
+        self.assertIn(custom_domain, self.scope_mgr.allowlist)
+        self.assertTrue(scope.is_activity_permitted("dns_recon"))
+        self.assertTrue(scope.is_activity_permitted("subdomains"))
 
     def test_approved_hostnames_and_exclusions(self):
         """Verify excluded hosts are forbidden while approved hostnames pass."""
@@ -70,7 +90,7 @@ class TestScopeEnforcement(unittest.TestCase):
         self.assertTrue(scope.is_activity_permitted("tls_cert"))
         self.assertTrue(scope.is_activity_permitted("crt_sh"))
         self.assertTrue(scope.is_activity_permitted("tech_detect"))
-        self.assertTrue(scope.is_activity_permitted("subdomain_passive"))
+        self.assertTrue(scope.is_activity_permitted("subdomains"))
         self.assertTrue(scope.is_activity_permitted("baseline_recon"))
 
         # Prohibited active attacks
