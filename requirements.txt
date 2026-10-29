@@ -1,0 +1,17 @@
+# ICE Institute Footprinting & Reconnaissance Lab Dependencies
+# -------------------------------------------------------------
+# Core execution uses the Python 3 standard library and native
+# Kali Linux system tools (dig, whois, curl, openssl).
+#
+# No external pip dependencies are strictly required to run the lab.
+# Below are optional developer and student extension packages:
+
+# Optional DNS library for programmatic Python extensions
+dnspython>=2.6.0
+
+# Optional HTTP library for extended API integrations
+requests>=2.31.0
+
+# Optional test runner and linting tools
+pytest>=8.0.0
+flake8>=7.0.0

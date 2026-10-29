@@ -1,0 +1,23 @@
+{
+  "lab_name": "ICE INSTITUTE — FOOTPRINTING & RECONNAISSANCE LAB",
+  "version": "1.0.0",
+  "organization": "ICE Institute of Cyber Excellence",
+  "user_agent": "ICE-Institute-Footprinting-Lab/1.0 (Educational Security Research; Kali Linux)",
+  "default_timeout_seconds": 12,
+  "max_output_bytes": 1048576,
+  "rate_limit_delay_seconds": 1.0,
+  "evidence_dir": "evidence",
+  "reports_dir": "reports",
+  "allowlist": [
+    "fortunityacademy.com",
+    "growbrite.in",
+    "jamaliunited.com",
+    "asquareclasses.com",
+    "iceinstitute.in"
+  ],
+  "optional_api_keys": {
+    "securitytrails_api_key": null,
+    "shodan_api_key": null,
+    "virustotal_api_key": null
+  }
+}
